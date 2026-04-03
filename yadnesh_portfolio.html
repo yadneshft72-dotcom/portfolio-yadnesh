@@ -1,0 +1,681 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Yadnesh Sorate — Making Brands Move</title>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&amp;family=DM+Serif+Display:ital@0;1&amp;family=Space+Mono:ital,wght@0,400;0,700;1,400&amp;family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;1,9..40,300&amp;display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{margin:0;padding:0;box-sizing:border-box}
+:root{
+  --ink:#0A0805;--cream:#F5F0E8;--fire:#FF4500;--fire-dim:#FF6B35;
+  --ash:#2A2520;--mist:#B8B0A0;--sand:#E0D8C8;--glow:#FF8C5A;
+}
+html{scroll-behavior:smooth;background:var(--ink)}
+body{font-family:'DM Sans',sans-serif;background:var(--ink);color:var(--cream);overflow-x:hidden;cursor:none}
+
+/* CURSOR */
+.cursor{position:fixed;width:10px;height:10px;background:var(--fire);border-radius:50%;pointer-events:none;z-index:9999;transform:translate(-50%,-50%);transition:width .2s,height .2s;mix-blend-mode:difference}
+.cursor-ring{position:fixed;width:36px;height:36px;border:1.5px solid var(--fire);border-radius:50%;pointer-events:none;z-index:9998;transform:translate(-50%,-50%);transition:all .12s ease;opacity:.5}
+
+/* EDIT MODE TOOLBAR */
+#edit-toolbar{
+  position:fixed;bottom:28px;left:50%;transform:translateX(-50%);
+  z-index:9000;
+  display:flex;align-items:center;gap:10px;
+  background:rgba(10,8,5,.92);
+  border:1px solid rgba(255,69,0,.35);
+  padding:10px 16px;
+  backdrop-filter:blur(12px);
+  transition:opacity .3s;
+}
+#edit-toolbar button{
+  font-family:'Space Mono',monospace;font-size:10px;letter-spacing:.12em;text-transform:uppercase;
+  padding:8px 18px;border:1px solid;cursor:pointer;transition:all .2s;background:transparent;
+}
+#btn-toggle-edit{color:var(--fire);border-color:rgba(255,69,0,.5)}
+#btn-toggle-edit:hover,#btn-toggle-edit.active{background:var(--fire);color:#fff;border-color:var(--fire)}
+#btn-export{color:var(--cream);border-color:rgba(255,255,255,.2)}
+#btn-export:hover{background:rgba(255,255,255,.1);border-color:rgba(255,255,255,.4)}
+.toolbar-sep{width:1px;height:28px;background:rgba(255,255,255,.1)}
+.toolbar-label{font-family:'Space Mono',monospace;font-size:9px;letter-spacing:.15em;color:var(--mist);text-transform:uppercase;white-space:nowrap}
+
+/* EDIT MODE STYLES */
+body.edit-mode{cursor:default}
+body.edit-mode .cursor,body.edit-mode .cursor-ring{display:none}
+
+body.edit-mode [data-editable]{
+  outline:1px dashed rgba(255,69,0,.3);
+  outline-offset:2px;
+  cursor:text;
+  transition:outline .15s,background .15s;
+  border-radius:2px;
+}
+body.edit-mode [data-editable]:hover{
+  outline:1.5px solid var(--fire);
+  background:rgba(255,69,0,.06);
+}
+body.edit-mode [data-editable]:focus{
+  outline:2px solid var(--fire);
+  background:rgba(255,69,0,.08);
+}
+
+/* CHIP EDITING */
+body.edit-mode .chip,.brand-pill{position:relative}
+body.edit-mode .chip-del,body.edit-mode .pill-del{
+  display:inline-flex;
+  align-items:center;justify-content:center;
+  width:14px;height:14px;
+  background:rgba(255,69,0,.7);
+  color:#fff;
+  border-radius:50%;
+  font-size:10px;line-height:1;
+  cursor:pointer;
+  margin-left:5px;
+  vertical-align:middle;
+  flex-shrink:0;
+}
+.chip-del,.pill-del{display:none}
+body.edit-mode .chip-del,body.edit-mode .pill-del{display:inline-flex}
+.add-chip-btn,.add-pill-btn{
+  display:none;
+  font-family:'Space Mono',monospace;font-size:9px;letter-spacing:.1em;text-transform:uppercase;
+  padding:5px 12px;border:1px dashed rgba(255,69,0,.5);color:rgba(255,69,0,.7);
+  cursor:pointer;background:transparent;transition:all .2s;
+}
+.add-chip-btn:hover,.add-pill-btn:hover{border-color:var(--fire);color:var(--fire);background:rgba(255,69,0,.08)}
+body.edit-mode .add-chip-btn,body.edit-mode .add-pill-btn{display:inline-flex;align-items:center;gap:6px}
+
+/* SKILL EDITING */
+body.edit-mode .skill-pct{cursor:pointer;border-bottom:1px dashed rgba(255,69,0,.4)}
+body.edit-mode .skill-nm{cursor:text}
+
+/* STAT EDITING */
+body.edit-mode .stat-n,body.edit-mode .stat-l{cursor:text;border-bottom:1px dashed rgba(255,69,0,.3)}
+
+/* EDIT HINT BADGE */
+.edit-hint{
+  display:none;
+  position:fixed;top:80px;right:24px;
+  background:rgba(255,69,0,.15);border:1px solid rgba(255,69,0,.3);
+  padding:10px 16px;
+  font-family:'Space Mono',monospace;font-size:9px;letter-spacing:.12em;color:var(--fire-dim);text-transform:uppercase;
+  z-index:8999;line-height:1.8;
+}
+body.edit-mode .edit-hint{display:block}
+
+/* NAV */
+nav{position:fixed;top:0;left:0;right:0;z-index:100;padding:20px 48px;display:flex;justify-content:space-between;align-items:center}
+nav::before{content:'';position:absolute;inset:0;background:linear-gradient(to bottom,rgba(10,8,5,.9) 0%,transparent 100%);pointer-events:none}
+.nav-logo{font-family:'Bebas Neue',sans-serif;font-size:22px;letter-spacing:.15em;color:var(--cream);position:relative;z-index:1;text-decoration:none}
+.nav-logo span{color:var(--fire)}
+.nav-links{display:flex;gap:36px;position:relative;z-index:1}
+.nav-links a{font-family:'Space Mono',monospace;font-size:10px;letter-spacing:.2em;text-transform:uppercase;color:var(--mist);text-decoration:none;transition:color .25s}
+.nav-links a:hover{color:var(--fire)}
+
+/* HERO */
+#hero{min-height:100vh;display:flex;flex-direction:column;justify-content:flex-end;padding:0 48px 80px;position:relative;overflow:hidden}
+.hero-bg-number{position:absolute;right:-60px;top:-80px;font-family:'Bebas Neue',sans-serif;font-size:clamp(260px,40vw,520px);color:transparent;-webkit-text-stroke:1px rgba(255,69,0,.08);line-height:1;pointer-events:none;user-select:none;letter-spacing:-0.04em}
+.hero-eyebrow{font-family:'Space Mono',monospace;font-size:10px;letter-spacing:.3em;text-transform:uppercase;color:var(--fire);margin-bottom:24px;opacity:0;transform:translateY(20px);animation:fadeUp .7s .3s forwards}
+h1.hero-name{font-family:'Bebas Neue',sans-serif;font-size:clamp(80px,16vw,200px);line-height:.88;letter-spacing:-0.02em;color:var(--cream);opacity:0;transform:translateY(40px);animation:fadeUp .9s .1s forwards}
+h1.hero-name .fire{color:var(--fire)}
+.hero-tagline{font-family:'DM Serif Display',serif;font-style:italic;font-size:clamp(18px,2.5vw,32px);color:var(--mist);margin-top:20px;opacity:0;transform:translateY(20px);animation:fadeUp .7s .5s forwards}
+.hero-bottom{display:flex;justify-content:space-between;align-items:flex-end;margin-top:60px;opacity:0;animation:fadeUp .7s .8s forwards}
+.hero-contact-strip{display:flex;gap:32px}
+.hero-contact-strip a,.hero-contact-strip span{font-family:'Space Mono',monospace;font-size:10px;letter-spacing:.12em;color:var(--mist);text-decoration:none;text-transform:uppercase;transition:color .25s}
+.hero-contact-strip a:hover{color:var(--cream)}
+.scroll-hint{font-family:'Space Mono',monospace;font-size:9px;letter-spacing:.2em;color:var(--mist);text-transform:uppercase;display:flex;align-items:center;gap:10px}
+.scroll-hint::before{content:'';display:block;width:40px;height:1px;background:var(--fire)}
+
+.divider{height:1px;background:linear-gradient(to right,var(--fire) 0%,rgba(255,69,0,.1) 100%);margin:0 48px}
+section{padding:100px 48px}
+
+.sec-label{font-family:'Space Mono',monospace;font-size:9px;letter-spacing:.3em;text-transform:uppercase;color:var(--fire);margin-bottom:48px;display:flex;align-items:center;gap:16px}
+.sec-label::after{content:'';display:block;width:60px;height:1px;background:var(--fire);opacity:.4}
+
+/* ABOUT */
+#about{display:grid;grid-template-columns:1fr 1fr;gap:80px;align-items:center}
+.about-statement{font-family:'DM Serif Display',serif;font-size:clamp(28px,3vw,42px);line-height:1.25;color:var(--cream)}
+.about-statement em{color:var(--fire);font-style:italic}
+.about-body{font-size:15px;line-height:1.9;color:var(--mist);font-weight:300;margin-bottom:36px}
+.about-body strong{color:var(--cream);font-weight:500}
+.stats-row{display:grid;grid-template-columns:repeat(2,1fr);gap:1px;border:1px solid rgba(255,255,255,.06)}
+.stat{padding:24px 20px;border-right:1px solid rgba(255,255,255,.06);border-bottom:1px solid rgba(255,255,255,.06)}
+.stat:nth-child(2n){border-right:none}
+.stat:nth-child(3),.stat:nth-child(4){border-bottom:none}
+.stat-n{font-family:'Bebas Neue',sans-serif;font-size:48px;color:var(--fire);line-height:1;letter-spacing:.02em}
+.stat-l{font-family:'Space Mono',monospace;font-size:9px;letter-spacing:.15em;color:var(--mist);text-transform:uppercase;margin-top:4px}
+
+/* EXPERIENCE */
+#experience{background:var(--ash)}
+.exp-row{display:grid;grid-template-columns:200px 1fr;gap:40px;padding:40px 0;border-bottom:1px solid rgba(255,255,255,.06);position:relative}
+.exp-row:first-child{padding-top:0}
+.exp-row:last-child{border-bottom:none;padding-bottom:0}
+.exp-row::before{content:'';position:absolute;left:200px;top:0;width:1px;height:100%;background:rgba(255,255,255,.04)}
+.exp-co{font-family:'Bebas Neue',sans-serif;font-size:20px;letter-spacing:.05em;color:var(--cream);line-height:1.1;margin-bottom:8px}
+.exp-badge{display:inline-block;font-family:'Space Mono',monospace;font-size:8px;letter-spacing:.1em;text-transform:uppercase;padding:4px 10px;background:rgba(255,69,0,.15);color:var(--fire-dim);border:1px solid rgba(255,69,0,.25)}
+.exp-detail{padding-left:40px}
+.exp-role-title{font-family:'DM Serif Display',serif;font-style:italic;font-size:22px;color:var(--cream);margin-bottom:14px;line-height:1.2}
+.exp-desc-text{font-size:14px;line-height:1.85;color:var(--mist);font-weight:300;margin-bottom:18px}
+.exp-desc-text strong{color:var(--cream);font-weight:500}
+.chip-wrap{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.chip{font-family:'Space Mono',monospace;font-size:9px;letter-spacing:.08em;padding:5px 12px;border:1px solid rgba(255,255,255,.12);color:var(--mist);display:inline-flex;align-items:center;gap:0;transition:all .2s}
+.chip:hover{border-color:var(--fire);color:var(--fire)}
+
+/* SKILLS */
+#skills{display:grid;grid-template-columns:1fr 1fr;gap:80px}
+.skill-item{display:flex;align-items:center;justify-content:space-between;padding:16px 0;border-bottom:1px solid rgba(255,255,255,.05);gap:24px}
+.skill-item:last-child{border-bottom:none}
+.skill-nm{font-size:14px;color:var(--cream);font-weight:400;min-width:180px}
+.skill-track{flex:1;height:2px;background:rgba(255,255,255,.07);position:relative;overflow:hidden}
+.skill-fill{position:absolute;left:0;top:0;bottom:0;background:linear-gradient(to right,var(--fire),var(--glow));width:0;transition:width 1.2s cubic-bezier(.25,.46,.45,.94)}
+.skill-pct{font-family:'Space Mono',monospace;font-size:10px;color:var(--mist);width:32px;text-align:right}
+.v-title{font-family:'Space Mono',monospace;font-size:9px;letter-spacing:.25em;text-transform:uppercase;color:var(--mist);margin-bottom:20px}
+.vert-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:48px}
+.vert-box{padding:20px 18px;border:1px solid rgba(255,255,255,.08);position:relative;overflow:hidden;transition:border-color .25s}
+.vert-box:hover{border-color:var(--fire)}
+.vert-box::before{content:'';position:absolute;top:0;left:0;width:3px;height:100%;background:var(--fire);opacity:0;transition:opacity .25s}
+.vert-box:hover::before{opacity:1}
+.vert-box-name{font-family:'DM Serif Display',serif;font-size:17px;color:var(--cream)}
+.vert-box-sub{font-family:'Space Mono',monospace;font-size:8.5px;letter-spacing:.1em;color:var(--mist);text-transform:uppercase;margin-top:4px}
+.edu-block{border:1px solid rgba(255,255,255,.08);padding:28px;position:relative}
+.edu-block::after{content:'EDU';position:absolute;top:16px;right:20px;font-family:'Bebas Neue',sans-serif;font-size:13px;letter-spacing:.2em;color:rgba(255,255,255,.06)}
+.edu-inst{font-family:'DM Serif Display',serif;font-size:24px;color:var(--cream);margin-bottom:6px}
+.edu-prog-name{font-family:'Space Mono',monospace;font-size:10px;letter-spacing:.12em;color:var(--fire-dim);text-transform:uppercase}
+.langs-row{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.lang{font-family:'Space Mono',monospace;font-size:10px;letter-spacing:.15em;text-transform:uppercase;padding:10px 22px;border:1px solid rgba(255,255,255,.12);color:var(--cream)}
+
+/* BRANDS */
+#brands{background:var(--ash);text-align:center}
+.brands-intro{font-family:'DM Serif Display',serif;font-size:clamp(22px,3vw,38px);color:var(--cream);max-width:600px;margin:0 auto 64px;line-height:1.3}
+.brands-intro em{color:var(--fire);font-style:italic}
+.brands-grid{display:flex;flex-wrap:wrap;justify-content:center;gap:12px;max-width:900px;margin:0 auto;align-items:center}
+.brand-pill{font-family:'Space Mono',monospace;font-size:10px;letter-spacing:.12em;text-transform:uppercase;padding:12px 24px;border:1px solid rgba(255,255,255,.1);color:var(--mist);transition:all .25s;display:inline-flex;align-items:center}
+.brand-pill:hover{background:var(--fire);color:var(--cream);border-color:var(--fire)}
+.brand-pill.featured{border-color:rgba(255,69,0,.4);color:var(--fire-dim)}
+
+/* CONTACT */
+#contact{border-top:1px solid rgba(255,255,255,.06);padding:80px 48px;display:grid;grid-template-columns:1fr auto;gap:60px;align-items:end}
+.contact-cta{font-family:'DM Serif Display',serif;font-size:clamp(32px,5vw,68px);color:var(--cream);line-height:1;letter-spacing:-.02em}
+.contact-cta em{color:var(--fire);font-style:italic}
+.contact-links{display:flex;flex-direction:column;gap:16px;align-items:flex-end}
+.contact-link{font-family:'Space Mono',monospace;font-size:11px;letter-spacing:.1em;color:var(--mist);text-decoration:none;display:flex;align-items:center;gap:12px;transition:color .25s}
+.contact-link:hover{color:var(--fire)}
+.contact-link::before{content:'';display:block;width:20px;height:1px;background:currentColor;transition:width .25s}
+.contact-link:hover::before{width:40px;background:var(--fire)}
+.footer-bottom{padding:20px 48px;display:flex;justify-content:space-between;border-top:1px solid rgba(255,255,255,.04)}
+.footer-bottom p{font-family:'Space Mono',monospace;font-size:9px;letter-spacing:.15em;color:rgba(255,255,255,.2);text-transform:uppercase}
+.footer-fire{display:flex;gap:6px}
+.fdot{width:6px;height:6px;border-radius:50%}
+
+@keyframes fadeUp{to{opacity:1;transform:translateY(0)}}
+.reveal{opacity:0;transform:translateY(32px);transition:opacity .7s,transform .7s}
+.reveal.visible{opacity:1;transform:translateY(0)}
+
+@media(max-width:768px){
+  nav{padding:16px 24px}
+  section{padding:64px 24px}
+  .divider{margin:0 24px}
+  #hero{padding:0 24px 64px}
+  #about{grid-template-columns:1fr;gap:48px}
+  #experience .exp-row{grid-template-columns:1fr;gap:16px}
+  .exp-row::before{display:none}
+  .exp-detail{padding-left:0}
+  #skills{grid-template-columns:1fr}
+  #contact{grid-template-columns:1fr;gap:40px}
+  .contact-links{align-items:flex-start}
+  .footer-bottom{flex-direction:column;gap:8px}
+}
+</style>
+</head>
+<body class="">
+
+<div class="cursor" id="cursor" style="left: 836px; top: 693px; width: 20px; height: 20px;"></div>
+<div class="cursor-ring" id="cursorRing" style="left: 836.058px; top: 692.979px; width: 60px; height: 60px;"></div>
+
+<!-- EDIT HINT -->
+<div class="edit-hint" style="display: none;">
+  ✦ Edit mode active<br>
+  Click any text to edit<br>
+  × removes chips / brands<br>
+  + adds new chips / brands
+</div>
+
+<!-- EDIT TOOLBAR -->
+<div id="edit-toolbar" style="display: none;">
+  <span class="toolbar-label">Portfolio</span>
+  <div class="toolbar-sep"></div>
+  <button id="btn-toggle-edit" class="active">✓ Done</button>
+  <button id="btn-export">↓ Export HTML</button>
+</div>
+
+<!-- NAV -->
+<nav>
+  <a href="#hero" class="nav-logo">YAD<span>.</span></a>
+  <div class="nav-links">
+    <a href="#about">About</a>
+    <a href="#experience">Work</a>
+    <a href="#skills">Skills</a>
+    <a href="#brands">Brands</a>
+    <a href="#contact">Contact</a>
+  </div>
+</nav>
+
+<!-- HERO -->
+<section id="hero">
+  <div class="hero-bg-number">YS</div>
+  <div class="hero-eyebrow" data-editable="" contenteditable="false">Social media strategist · Content Creator · Campaign Manager ·&nbsp;</div>
+  <h1 class="hero-name">YAD<span class="fire" data-editable="" contenteditable="false">NESH</span><br><span data-editable="" contenteditable="false">SORATE</span></h1>
+  <div class="hero-tagline" data-editable="" contenteditable="false">— making brands move.</div>
+  <div class="hero-bottom">
+    <div class="hero-contact-strip">
+      <a href="#" data-editable="" contenteditable="false">soratey72@.com</a>
+      <a href="#" data-editable="" contenteditable="false">+91 96997 37435</a>
+      <span data-editable="" contenteditable="false">4+Yrs Experience</span>
+    </div>
+    <div class="scroll-hint">Scroll to explore</div>
+  </div>
+</section>
+
+<div class="divider"></div>
+
+<!-- ABOUT -->
+<section id="about">
+  <div class="about-left reveal visible">
+    <div class="sec-label">About</div>
+    <div class="about-statement" data-editable="" contenteditable="false">
+      I build <em>relationships that convert</em> — between brands, creators, and audiences.</div>
+  </div>
+  <div class="about-right reveal visible">
+    <p class="about-body" data-editable="" contenteditable="false">
+      Creative professional with <strong>4 years</strong> of hands-on experience in <strong>influencer marketing, content strategy, campaign management &amp; Brand Managment.</strong>&nbsp;Whether it's orchestrating a event or running a founder's personal brand, I bring strategy, hustle, and creative instinct to everything I touch.
+    </p>
+    <div class="stats-row">
+      <div class="stat">
+        <div class="stat-n" data-editable="" contenteditable="false">4+</div>
+        <div class="stat-l" data-editable="" contenteditable="false">Years Active</div>
+      </div>
+      <div class="stat">
+        <div class="stat-n" data-editable="" contenteditable="false">15+</div>
+        <div class="stat-l" data-editable="" contenteditable="false">Brands Served</div>
+      </div>
+      <div class="stat">
+        <div class="stat-n" data-editable="" contenteditable="false">10m+</div>
+        <div class="stat-l" data-editable="" contenteditable="false">views generated</div>
+      </div>
+      <div class="stat">
+        <div class="stat-n" data-editable="" contenteditable="false">50+</div>
+        <div class="stat-l" data-editable="" contenteditable="false">Creators worked with</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div class="divider"></div>
+
+<!-- EXPERIENCE -->
+<section id="experience">
+  <div class="sec-label reveal visible">Experience</div>
+  <div class="exp-timeline">
+
+    <div class="exp-row reveal visible">
+      <div class="exp-meta">
+        <div class="exp-co" data-editable="" contenteditable="false">Fitness Talks India&nbsp;</div>
+        <span class="exp-badge" data-editable="" contenteditable="false">Full-time</span>
+      </div>
+      <div class="exp-detail">
+        <div class="exp-role-title" data-editable="" contenteditable="false">Influencer Marketing &amp; Social Media Manager&nbsp; 2024 Jan - 2025 Feb</div>
+        <p class="exp-desc-text" data-editable="" contenteditable="false">Drove influencer marketing campaigns, managed content strategy and brand relationships. Ran the founder's personal content platforms, from planning, brainstorming, and executing across multiple brands to grow organic reach and engagement.</p>
+      </div>
+    </div>
+
+    <div class="exp-row reveal visible">
+      <div class="exp-meta">
+        <div class="exp-co" data-editable="" contenteditable="false">Contract Events</div>
+        <span class="exp-badge" data-editable="" contenteditable="false">Event &amp; event Marketing</span>
+      </div>
+      <div class="exp-detail">
+        <div class="exp-role-title" data-editable="" contenteditable="false">Event Marketing &amp; Event Manager 2021 - 2024</div>
+        <p class="exp-desc-text" data-editable="" contenteditable="false">On-ground marketing(Moment marketing &amp; content)<span style="color: var(--mist);">&nbsp;and management(Operations) for some of India's biggest sporting events. Delivered flawless brand experiences at scale.</span></p>
+        <div class="chip-wrap">
+          <span class="chip">BCCI — IND vs NZ<span class="chip-del" title="Remove">×</span></span>
+          <span class="chip">Tennis Premier League<span class="chip-del" title="Remove">×</span></span>
+          <span class="chip">TATA ATP 250<span class="chip-del" title="Remove">×</span></span>
+          <span class="chip">MH Premier League<span class="chip-del" title="Remove">×</span></span>
+          <span class="chip">Challenger Tour Mumbai<span class="chip-del" title="Remove">×</span></span>
+          <span class="chip">Pickle Ball Events<span class="chip-del" title="Remove">×</span></span>
+          <span class="chip">Built over 5+ Marathons<span class="chip-del" title="Remove">×</span></span><button class="add-chip-btn">+ Add</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="exp-row reveal visible">
+      <div class="exp-meta">
+        <div class="exp-co" data-editable="" contenteditable="false">Freelance</div>
+        <span class="exp-badge" data-editable="" contenteditable="false">Content &amp; Copy</span>
+      </div>
+      <div class="exp-detail">
+        <div class="exp-role-title" data-editable="" contenteditable="false">Content Writer · Copywriter · Actor 2024 Dec - Present</div>
+        <div class="chip-wrap">
+          <span class="chip">Mumbai Pav.Co<span class="chip-del">×</span></span>
+          <span class="chip">Epigamia Yoghurt<span class="chip-del">×</span></span>
+          <span class="chip">Avvatar Protein<span class="chip-del">×</span></span>
+          <span class="chip">Aroma Care<span class="chip-del">×</span></span>
+          <span class="chip">Peg Papad Studios<span class="chip-del">×</span></span>
+          
+          <span class="chip">Techno Sport<span class="chip-del">×</span></span>
+          <span class="chip">15+ Funny &amp; Infoteinment Creators<span class="chip-del" title="Remove">×</span></span><span class="chip">SuperYou<span class="chip-del" title="Remove">×</span></span><button class="add-chip-btn">+ Add</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="exp-row reveal visible">
+      <div class="exp-meta">
+        <div class="exp-co" data-editable="" contenteditable="false">Freelance</div>
+        <span class="exp-badge" data-editable="" contenteditable="false">Influencer &amp; Strategy</span>
+      </div>
+      <div class="exp-detail">
+        <div class="exp-role-title" data-editable="" contenteditable="false">Influencer Marketing · Social Media Strategist · Content Creator 2022 - 2025</div>
+        <div class="chip-wrap">
+          <span class="chip">Maharashtra Premier League<span class="chip-del">×</span></span>
+          <span class="chip">Aroma Care<span class="chip-del">×</span></span>
+          
+          
+          <span class="chip">5+ Marathons<span class="chip-del" title="Remove">×</span></span><span class="chip">Atenex Gym Chain Pune<span class="chip-del" title="Remove">×</span></span><button class="add-chip-btn">+ Add</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="exp-row reveal visible">
+      <div class="exp-meta">
+        <div class="exp-co" data-editable="" contenteditable="false">Aarohan Cultural Fest</div>
+        <span class="exp-badge" data-editable="" contenteditable="false">Leadership</span>
+      </div>
+      <div class="exp-detail">
+        <div class="exp-role-title" data-editable="" contenteditable="false">College Cultural Fest Head — Overall Event Head 2022 - 2024</div>
+        <p class="exp-desc-text" data-editable="" contenteditable="false">Rose from PR Volunteer (2021) → Head (2022) → Overall Event Head. Secured <strong>₹5L in sponsorships</strong>, led social media &amp; festival marketing, organised a <strong>1200+ participant marathon</strong> from scratch. Created content for artists like <strong>Gully Gang, Mithoon, Asees Kaur</strong> and brands like <strong>Royal Enfield, Max Protein</strong>.</p>
+      </div>
+    </div>
+
+  </div>
+</section>
+
+<div class="divider"></div>
+
+<!-- SKILLS -->
+<section id="skills">
+  <div class="skills-left reveal visible">
+    <div class="sec-label">Skills</div>
+    <div class="skills-list">
+      <div class="skill-item">
+        <span class="skill-nm" data-editable="" contenteditable="false">Influencer Marketing</span>
+        <div class="skill-track"><div class="skill-fill" data-pct="95" style="width: 95%;"></div></div>
+        <span class="skill-pct" data-pct="95">95%</span>
+      </div>
+      <div class="skill-item">
+        <span class="skill-nm" data-editable="" contenteditable="false">Social Media Strategy</span>
+        <div class="skill-track"><div class="skill-fill" data-pct="90" style="width: 90%;"></div></div>
+        <span class="skill-pct" data-pct="90">90%</span>
+      </div>
+      <div class="skill-item">
+        <span class="skill-nm" data-editable="" contenteditable="false">Content Writing &amp; Copy</span>
+        <div class="skill-track"><div class="skill-fill" data-pct="88" style="width: 88%;"></div></div>
+        <span class="skill-pct" data-pct="88">88%</span>
+      </div>
+      <div class="skill-item">
+        <span class="skill-nm" data-editable="" contenteditable="false">Campaign Management</span>
+        <div class="skill-track"><div class="skill-fill" data-pct="85" style="width: 85%;"></div></div>
+        <span class="skill-pct" data-pct="85">85%</span>
+      </div>
+      <div class="skill-item">
+        <span class="skill-nm" data-editable="" contenteditable="false">Brand Management</span>
+        <div class="skill-track"><div class="skill-fill" data-pct="82" style="width: 82%;"></div></div>
+        <span class="skill-pct" data-pct="82">82%</span>
+      </div>
+      <div class="skill-item">
+        <span class="skill-nm" data-editable="" contenteditable="false">Event Marketing</span>
+        <div class="skill-track"><div class="skill-fill" data-pct="80" style="width: 80%;"></div></div>
+        <span class="skill-pct" data-pct="80">80%</span>
+      </div>
+      <div class="skill-item">
+        <span class="skill-nm" data-editable="" contenteditable="false">Production &amp; Creative Dir.</span>
+        <div class="skill-track"><div class="skill-fill" data-pct="75" style="width: 75%;"></div></div>
+        <span class="skill-pct" data-pct="75">75%</span>
+      </div>
+      <div class="skill-item">
+        <span class="skill-nm" data-editable="" contenteditable="false">Adobe Creative Suite</span>
+        <div class="skill-track"><div class="skill-fill" data-pct="60" style="width: 60%;"></div></div>
+        <span class="skill-pct" data-pct="60">60%</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="skills-right reveal visible">
+    <div class="verticals-section">
+      <div class="v-title">Industry Verticals</div>
+      <div class="vert-grid">
+        <div class="vert-box">
+          <div class="vert-box-name" data-editable="" contenteditable="false">Sports &amp; Events</div>
+          <div class="vert-box-sub" data-editable="" contenteditable="false">BCCI · ATP · MPL</div>
+        </div>
+        <div class="vert-box">
+          <div class="vert-box-name" data-editable="" contenteditable="false">Health &amp; Fitness</div>
+          <div class="vert-box-sub" data-editable="" contenteditable="false">Protein · Wellness</div>
+        </div>
+        <div class="vert-box">
+          <div class="vert-box-name" data-editable="" contenteditable="false">Food &amp; Beverage</div>
+          <div class="vert-box-sub" data-editable="" contenteditable="false">Yoghurt · Street Food</div>
+        </div>
+        <div class="vert-box">
+          <div class="vert-box-name" data-editable="" contenteditable="false">Entertainment</div>
+          <div class="vert-box-sub" data-editable="" contenteditable="false">Music · Comedy · Film</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="edu-block reveal visible">
+      <div class="v-title" style="margin-bottom:12px">Education</div>
+      <div class="edu-inst" data-editable="" contenteditable="false">LIT School</div>
+      <div class="edu-prog-name" data-editable="" contenteditable="false">Creator Marketer Program</div>
+    </div>
+
+    <div style="margin-top:36px">
+      <div class="v-title">Languages</div>
+      <div class="langs-row">
+        <div class="lang" data-editable="" contenteditable="false">English</div>
+        <div class="lang" data-editable="" contenteditable="false">Hindi</div>
+        <div class="lang" data-editable="" contenteditable="false">Marathi</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div class="divider"></div>
+
+<!-- BRANDS -->
+<section id="brands" style="text-align:center">
+  <div class="sec-label reveal visible" style="justify-content:center">Brands Worked With</div>
+  <div class="brands-intro reveal visible" data-editable="" contenteditable="false">
+    Fifteen-plus brands trusted me to <em>move their needle</em> — from national sporting bodies to indie F&amp;B labels.
+  </div>
+  <div class="brands-grid reveal visible">
+    <span class="brand-pill featured">BCCI<span class="pill-del">×</span></span>
+    
+    
+    
+    
+    <span class="brand-pill">Epigamia Yoghurt<span class="pill-del">×</span></span>
+    <span class="brand-pill">Avvatar Protein<span class="pill-del">×</span></span>
+    <span class="brand-pill">Mumbai Pav.Co<span class="pill-del">×</span></span>
+    
+    
+    
+    
+    <span class="brand-pill">Techno Sport<span class="pill-del">×</span></span>
+    
+    
+    
+    
+    <span class="brand-pill">SuperYou<span class="pill-del">×</span></span><span class="brand-pill">SportsYard<span class="pill-del">×</span></span><span class="brand-pill">YogaBar<span class="pill-del">×</span></span><span class="brand-pill">NGL-Hydration<span class="pill-del">×</span></span><span class="brand-pill">Ownly Food Delivery App<span class="pill-del">×</span></span><span class="brand-pill">Scapia<span class="pill-del">×</span></span><span class="brand-pill">Sprentzo<span class="pill-del">×</span></span><span class="brand-pill">Rapido<span class="pill-del">×</span></span><span class="brand-pill">Urban Vault<span class="pill-del">×</span></span><span class="brand-pill">MetaShot<span class="pill-del">×</span></span><span class="brand-pill">Tennis Premier League<span class="pill-del">×</span></span><span class="brand-pill">MPL- Maharashtra Premier League<span class="pill-del">×</span></span><span class="brand-pill">Tata ATP250<span class="pill-del">×</span></span><button class="add-pill-btn">+ Add Brand</button>
+  </div>
+</section>
+
+<div class="divider"></div>
+
+<!-- CONTACT -->
+<section id="contact">
+  <div class="reveal visible">
+    <div class="sec-label">Let's work</div>
+    <div class="contact-cta" data-editable="" contenteditable="false">Ready to make<br>your brand <em>move?</em></div>
+  </div>
+  <div class="contact-links reveal visible">
+    <a href="#" class="contact-link" data-editable="" contenteditable="false">soratey72@gmail.com.com</a>
+    <a href="#" class="contact-link" data-editable="" contenteditable="false">+91 96997 37435</a>
+    <a href="#" class="contact-link" data-editable="" contenteditable="false">&nbsp;Pune / Mumbai / Bengaluru</a>
+  </div>
+</section>
+
+<div class="footer-bottom">
+  <p data-editable="" contenteditable="false">Yadnesh Sorate · Portfolio · 2026</p>
+  <div class="footer-fire">
+    <div class="fdot" style="background:var(--fire)"></div>
+    <div class="fdot" style="background:rgba(255,255,255,.2)"></div>
+    <div class="fdot" style="background:rgba(255,255,255,.1)"></div>
+  </div>
+</div>
+
+<script>
+const cursor=document.getElementById('cursor');
+const ring=document.getElementById('cursorRing');
+let mx=0,my=0,rx=0,ry=0,editMode=false;
+
+document.addEventListener('mousemove',e=>{mx=e.clientX;my=e.clientY;cursor.style.left=mx+'px';cursor.style.top=my+'px'});
+(function animRing(){rx+=(mx-rx)*.12;ry+=(my-ry)*.12;ring.style.left=rx+'px';ring.style.top=ry+'px';requestAnimationFrame(animRing)})();
+document.querySelectorAll('a,button,.chip,.brand-pill,.vert-box').forEach(el=>{
+  el.addEventListener('mouseenter',()=>{cursor.style.width='20px';cursor.style.height='20px';ring.style.width='60px';ring.style.height='60px'});
+  el.addEventListener('mouseleave',()=>{cursor.style.width='10px';cursor.style.height='10px';ring.style.width='36px';ring.style.height='36px'});
+});
+
+// SCROLL REVEAL
+const reveals=document.querySelectorAll('.reveal');
+const obs=new IntersectionObserver(entries=>{
+  entries.forEach((e,i)=>{if(e.isIntersecting){setTimeout(()=>e.target.classList.add('visible'),i*80);obs.unobserve(e.target)}});
+},{threshold:0.12});
+reveals.forEach(r=>obs.observe(r));
+
+// SKILL BARS
+const barObs=new IntersectionObserver(entries=>{
+  entries.forEach(e=>{
+    if(e.isIntersecting){
+      e.target.querySelectorAll('.skill-fill').forEach(b=>{setTimeout(()=>b.style.width=b.getAttribute('data-pct')+'%',200)});
+      barObs.unobserve(e.target);
+    }
+  });
+},{threshold:0.2});
+const sk=document.getElementById('skills');
+if(sk) barObs.observe(sk);
+
+// SKILL PCT CLICK TO EDIT
+document.querySelectorAll('.skill-pct').forEach(pct=>{
+  pct.addEventListener('click',()=>{
+    if(!editMode) return;
+    const cur=parseInt(pct.getAttribute('data-pct'));
+    const val=prompt('Skill percentage (0–100):',cur);
+    if(val===null) return;
+    const n=Math.min(100,Math.max(0,parseInt(val)||cur));
+    pct.setAttribute('data-pct',n);
+    pct.textContent=n+'%';
+    const fill=pct.closest('.skill-item').querySelector('.skill-fill');
+    fill.setAttribute('data-pct',n);
+    fill.style.width=n+'%';
+  });
+});
+
+// CHIP DELETE
+function wireChipDels(){
+  document.querySelectorAll('.chip-del').forEach(x=>{
+    x.onclick=e=>{if(editMode){e.stopPropagation();x.closest('.chip').remove()}};
+  });
+  document.querySelectorAll('.pill-del').forEach(x=>{
+    x.onclick=e=>{if(editMode){e.stopPropagation();x.closest('.brand-pill').remove()}};
+  });
+}
+wireChipDels();
+
+// ADD CHIP
+document.querySelectorAll('.add-chip-btn').forEach(btn=>{
+  btn.onclick=()=>{
+    if(!editMode) return;
+    const name=prompt('New chip label:');
+    if(!name||!name.trim()) return;
+    const chip=document.createElement('span');
+    chip.className='chip';
+    chip.innerHTML=name.trim()+'<span class="chip-del" title="Remove">×</span>';
+    btn.parentNode.insertBefore(chip,btn);
+    wireChipDels();
+  };
+});
+
+// ADD BRAND PILL
+document.querySelectorAll('.add-pill-btn').forEach(btn=>{
+  btn.onclick=()=>{
+    if(!editMode) return;
+    const name=prompt('New brand name:');
+    if(!name||!name.trim()) return;
+    const pill=document.createElement('span');
+    pill.className='brand-pill';
+    pill.innerHTML=name.trim()+'<span class="pill-del">×</span>';
+    btn.parentNode.insertBefore(pill,btn);
+    wireChipDels();
+  };
+});
+
+// TOGGLE EDIT MODE
+const btnToggle=document.getElementById('btn-toggle-edit');
+btnToggle.addEventListener('click',()=>{
+  editMode=!editMode;
+  document.body.classList.toggle('edit-mode',editMode);
+  btnToggle.classList.toggle('active',editMode);
+  btnToggle.textContent=editMode?'✓ Done':'✦ Edit';
+  document.querySelectorAll('[data-editable]').forEach(el=>{
+    el.contentEditable=editMode?'true':'false';
+  });
+});
+
+// EXPORT HTML
+document.getElementById('btn-export').addEventListener('click',()=>{
+  // Temporarily disable edit mode for clean export
+  const wasEditing=editMode;
+  if(wasEditing){
+    document.querySelectorAll('[data-editable]').forEach(el=>el.contentEditable='false');
+    document.body.classList.remove('edit-mode');
+  }
+
+  // Remove toolbar & hint from export
+  const toolbar=document.getElementById('edit-toolbar');
+  const hint=document.querySelector('.edit-hint');
+  toolbar.style.display='none';
+  hint.style.display='none';
+
+  let html='<!DOCTYPE html>\n<html lang="en">\n'+document.documentElement.innerHTML+'\n</html>';
+
+  toolbar.style.display='';
+  hint.style.display='';
+
+  if(wasEditing){
+    document.body.classList.add('edit-mode');
+    document.querySelectorAll('[data-editable]').forEach(el=>el.contentEditable='true');
+  }
+
+  const blob=new Blob([html],{type:'text/html'});
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);
+  a.download='yadnesh_portfolio.html';
+  a.click();
+  URL.revokeObjectURL(a.href);
+});
+</script>
+
+
+</body>
+</html>
